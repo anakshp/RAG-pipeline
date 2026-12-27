@@ -1,4 +1,4 @@
-# RAG pipeline: Team 6
+# Can We Entrust Collective Memory to LLMs? Machinic Mediation and the Limits of Artificial Remembering
 
 Code, data and outputs for the paper's comparison of GPT-4o, GPT-5.2 and a RAG system on 24 questions. Each analysis lives in its own numbered folder and writes to its own `output/` folder. A result being in this repository does not mean it has been selected for the paper.
 
