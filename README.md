@@ -10,8 +10,9 @@ Each analysis lives in its own folder and writes to its own `output/` folder.
 | `2_mattr/` | Lexical diversity (`output/analysis/mattr_table.tex`) and moving-window plots | MATTR table |
 | `3_docuscope/` | DocuScope categories (`output/analysis/table6.tex`, `appendix_vi.tex`) and plots | Table 6, Appendix VI |
 | `4_grading/` | Seeded randomiser used to assign answers to reviewers; the reviewers' gradings and their summaries (`qualitative_starter.py`) | Grading |
+| `5_rating_analysis/` | The six raters' scores: agreement between raters (`correlation.R`), rating distributions, criteria correlation heatmaps and paired t-tests (`paired_t.R`), and the Typst files that lay the pair plots out as grids (`0a.typ` … `2b.typ`, `criteria_heatmap.typ`) | Rating analysis |
 | `common/` | Code shared by the analyses (paths, model labels, cleaning, stats, plot axes) | — |
-| `data/` | Inputs: the model responses CSV, DocuScope input and export | — |
+| `data/` | Inputs: the model responses CSV, DocuScope input and export, and each rater's scores (`ratings/r1.csv` … `r6.csv`) | — |
 
 ## Setup
 
@@ -19,6 +20,12 @@ Each analysis lives in its own folder and writes to its own `output/` folder.
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m spacy download en_core_web_lg
+```
+
+The rating analysis needs R with `tidyverse`, `ggpubr` and `ggtext`, and [Typst](https://typst.app) for the figure grids:
+
+```r
+install.packages(c("tidyverse", "ggpubr", "ggtext"))
 ```
 
 ## Reproduce the results
@@ -38,6 +45,13 @@ python 2_mattr/mattr_analysis.py && python 2_mattr/mattr_moving_average.py
 python 3_docuscope/docuscope_analysis.py
 python 3_docuscope/docuscope_moving_average.py
 python 3_docuscope/top_token_tags.py
+
+# 4. Rating analysis (R), then the figure grids (Typst)
+Rscript 5_rating_analysis/correlation.R
+Rscript 5_rating_analysis/paired_t.R
+for f in 0a 0b 1a 1b 2a 2b criteria_heatmap; do
+  typst compile 5_rating_analysis/$f.typ 5_rating_analysis/output/$f.pdf
+done
 ```
 
 `--from-saved` on the three `*_analysis.py` scripts rebuilds the tables from an earlier run's saved output, without re-tagging the text.
