@@ -3,9 +3,10 @@ separately for each model, with Pearson's r only (no significance tests).
 
 What is correlated
     Each data point is one response, i.e. one model x question. For every
-    criterion, the value of a response is its grade for that question
-    (the mean over the graders, from global_model_question_criterion_means.csv),
-    NOT the criterion's overall mean across all questions. For every DocuScope
+    criterion, the value of a response is its grade for that question: the
+    mean over the raters in data/ratings/ (r1.csv ... r6.csv) who rated it,
+    blank cells skipped. It is NOT the criterion's overall mean across all
+    questions. Every rater counts for every model, RAG included. For every DocuScope
     category, the value is the category's share of that response's tokens
     (output/analysis/docuscope_per_response_values.csv, written by
     docuscope_analysis.py).
@@ -34,15 +35,14 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.models import LABELS
-from common.paths import ROOT
+from common.paths import DATA
 
-GRADINGS_CSV = (ROOT / "4_grading" / "qualitative_starter_final_gradings" / "global_gradings"
-                / "global_model_question_criterion_means.csv")
+RATINGS_DIR = DATA / "ratings"
 CATEGORIES_CSV = (Path(__file__).resolve().parent / "output" / "analysis"
                   / "docuscope_per_response_values.csv")
 OUTPUT_DIR = Path(__file__).resolve().parent / "output" / "criterion_pearson"
 
-# Model name in the gradings -> model label in the DocuScope values (plot label).
+# Model name in the ratings -> model label in the DocuScope values (plot label).
 MODELS = {"GPT4": LABELS["gpt_4"], "GPT5": LABELS["gpt_5_2"], "RAG": LABELS["rag"]}
 
 CATEGORIES = ["Description", "Forceful", "Narrative", "Negative"]
@@ -54,11 +54,18 @@ def load_responses():
     Criterion columns hold the grade of that single question (per-question
     grade), not the criterion's overall mean.
     """
-    grades = pd.read_csv(GRADINGS_CSV)
-    grades["model"] = grades["Model"].map(MODELS)
-    grades["question"] = grades["Question"].str.removeprefix("Q").astype(int)
-    grades = grades.pivot_table(
-        index=["model", "question"], columns="criterion", values="mean_value",
+    ratings = pd.concat(
+        [pd.read_csv(path) for path in sorted(RATINGS_DIR.glob("r*.csv"))],
+        ignore_index=True,
+    )
+    ratings["model"] = ratings["Model"].map(MODELS)
+    ratings["question"] = ratings["Question"].str.removeprefix("Q").astype(int)
+    ratings = ratings.drop(columns=["Model", "Question"]).melt(
+        id_vars=["model", "question"], var_name="criterion", value_name="rating",
+    ).dropna(subset=["rating"])
+    # Mean over the raters of each response; blank cells were dropped above.
+    grades = ratings.pivot_table(
+        index=["model", "question"], columns="criterion", values="rating", aggfunc="mean",
     )
 
     categories = pd.read_csv(CATEGORIES_CSV).set_index(["model", "question"])
